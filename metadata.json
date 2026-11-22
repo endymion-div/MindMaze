@@ -1,0 +1,6 @@
+{
+  "name": "MindMaze",
+  "description": "An adaptive AI-powered puzzle adventure where players solve logic, memory, pattern, observation, and reasoning challenges to escape an ever-changing maze.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
