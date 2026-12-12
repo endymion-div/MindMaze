@@ -70,6 +70,7 @@ export const PuzzleChamber: React.FC<PuzzleChamberProps> = ({
   const [architectOpen, setArchitectOpen] = useState(false);
   const [debrief, setDebrief] = useState<string | null>(null);
   const [timeExpired, setTimeExpired] = useState(false);
+  const [resetCounter, setResetCounter] = useState(0);
 
   // Reset chamber state whenever puzzle changes
   useEffect(() => {
@@ -82,6 +83,7 @@ export const PuzzleChamber: React.FC<PuzzleChamberProps> = ({
     setSolvedOutcome(null);
     setDebrief(null);
     setTimeExpired(false);
+    setResetCounter(0);
   }, [puzzle.id]);
 
   // Timer tick
@@ -111,7 +113,7 @@ export const PuzzleChamber: React.FC<PuzzleChamberProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hintsRevealed, solvedOutcome, puzzle.id]);
+  }, [hintsRevealed, solvedOutcome, puzzle.id, bossStageIdx]);
 
   const revealNextHint = () => {
     if (hintsRevealed >= maxHintsAllowed || hintsRevealed >= activeSpec.hints.length) return;
@@ -123,6 +125,7 @@ export const PuzzleChamber: React.FC<PuzzleChamberProps> = ({
     soundEngine.playClick();
     setAnswer('');
     setFeedback(null);
+    setResetCounter((c) => c + 1);
     if (timeExpired) {
       setElapsed(0);
       setTimeExpired(false);
@@ -148,6 +151,8 @@ export const PuzzleChamber: React.FC<PuzzleChamberProps> = ({
       soundEngine.playSuccess();
       setBossStageIdx((i) => i + 1);
       setAnswer('');
+      setHintsRevealed(0);
+      setResetCounter(0);
       setFeedback({
         type: 'info',
         message: `Stage ${bossStageIdx + 1} cleared! Advancing to Stage ${bossStageIdx + 2}…`,
@@ -279,6 +284,7 @@ export const PuzzleChamber: React.FC<PuzzleChamberProps> = ({
         {/* Interactive Puzzle Mechanism Area */}
         <div className="mt-4">
           <PuzzleBoardRouter
+            key={`${activeSpec.id}_${resetCounter}`}
             puzzle={activeSpec}
             value={answer}
             onChange={setAnswer}

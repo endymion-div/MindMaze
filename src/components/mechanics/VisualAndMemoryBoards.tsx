@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Eye, Play, RotateCw } from 'lucide-react';
 import { PuzzleSpec } from '../../game/types';
 import { GeometryIcon, PatternCellGraphic } from './ShapeGlyph';
@@ -78,8 +78,15 @@ export const MemorySequenceBoard: React.FC<MechanicProps> = ({ puzzle, onChange,
   const [phase, setPhase] = useState<'showing' | 'input'>('showing');
   const [activeFlashIdx, setActiveFlashIdx] = useState<number>(-1);
   const [entered, setEntered] = useState<string[]>([]);
+  const timersRef = useRef<number[]>([]);
+
+  const clearTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
 
   const playReveal = () => {
+    clearTimers();
     setPhase('showing');
     setEntered([]);
     onChange('');
@@ -87,20 +94,23 @@ export const MemorySequenceBoard: React.FC<MechanicProps> = ({ puzzle, onChange,
 
     const stepMs = Math.max(380, Math.floor(revealDurationMs / Math.max(1, memoryItems.length)));
     memoryItems.forEach((item, idx) => {
-      setTimeout(() => {
+      const id = window.setTimeout(() => {
         setActiveFlashIdx(idx);
         soundEngine.playMemoryTone(item.toneIndex);
       }, idx * stepMs + 150);
+      timersRef.current.push(id);
     });
 
-    setTimeout(() => {
+    const endId = window.setTimeout(() => {
       setActiveFlashIdx(-1);
       setPhase('input');
     }, memoryItems.length * stepMs + 500);
+    timersRef.current.push(endId);
   };
 
   useEffect(() => {
     playReveal();
+    return () => clearTimers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [puzzle.id]);
 
@@ -191,18 +201,28 @@ export const MemoryGridBoard: React.FC<MechanicProps> = ({ puzzle, onChange, dis
   const { gridSize = 3, activeCells = [], revealDurationMs = 2400 } = puzzle.payload;
   const [showing, setShowing] = useState(true);
   const [selected, setSelected] = useState<number[]>([]);
+  const timerRef = useRef<number | null>(null);
+
+  const clearTimer = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
 
   const startReveal = () => {
+    clearTimer();
     setShowing(true);
     setSelected([]);
     onChange('');
-    setTimeout(() => {
+    timerRef.current = window.setTimeout(() => {
       setShowing(false);
     }, revealDurationMs);
   };
 
   useEffect(() => {
     startReveal();
+    return () => clearTimer();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [puzzle.id]);
 
@@ -275,6 +295,11 @@ export const ObservationSceneBoard: React.FC<MechanicProps> = ({ puzzle, value, 
   } = puzzle.payload;
 
   const [snapshot, setSnapshot] = useState<'before' | 'after'>('before');
+
+  useEffect(() => {
+    setSnapshot('before');
+  }, [puzzle.id]);
+
   const displayedObjects =
     sceneVariant === 'changed_object' && snapshot === 'after' ? sceneAfterObjects : sceneObjects;
 

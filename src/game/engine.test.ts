@@ -112,3 +112,51 @@ test('world and room progression unlocks sequentially', () => {
   assert.equal(isRoomUnlocked(STORY_ROOMS[1], ['r1']), true);
   assert.equal(checkPuzzleAnswer('  open ', 'OPEN'), true);
 });
+
+test('all story Caesar ciphers have consistent shift and logic doors are uniquely solvable', () => {
+  const allPuzzles = [
+    ...STORY_ROOMS,
+    ...STORY_ROOMS.flatMap((r) => (r.bossStages ?? []).map((st) => ({ ...st.subPuzzle, id: `${r.id}_s${st.stageNumber}` }))),
+  ];
+
+  // Verify every Caesar cipher decodes with a single uniform shift to solution
+  for (const p of allPuzzles) {
+    if (p.mechanic === 'cipher_wheel' && p.payload.cipherMode === 'caesar' && p.payload.ciphertext) {
+      const cText = p.payload.ciphertext.replace(/[^A-Z]/g, '');
+      const pText = p.solution.replace(/[^A-Z]/g, '');
+      assert.equal(cText.length, pText.length, `Cipher length mismatch in ${p.id}`);
+      const shifts = new Set(
+        cText.split('').map((ch, idx) => (ch.charCodeAt(0) - pText.charCodeAt(idx) + 26) % 26),
+      );
+      assert.equal(shifts.size, 1, `Inconsistent Caesar shift in ${p.id}: ${cText} -> ${pText}`);
+    }
+  }
+
+  // Verify r2 truth table: A("behind B"), B("NOT behind me"), C("NOT behind me") -> exactly 1 true uniquely at C
+  const r2 = STORY_ROOMS.find((r) => r.id === 'r2')!;
+  const r2Cases = ['A', 'B', 'C'].filter((loc) => {
+    const trues = [loc === 'B', loc !== 'B', loc !== 'C'].filter(Boolean).length;
+    return trues === 1;
+  });
+  assert.deepEqual(r2Cases, [r2.solution]);
+
+  // Verify r19 truth table: A("B or C"), B("behind D"), C("A is true"), D("A or B") -> exactly 2 true uniquely at C
+  const r19 = STORY_ROOMS.find((r) => r.id === 'r19')!;
+  const r19Cases = ['A', 'B', 'C', 'D'].filter((loc) => {
+    const aTrue = loc === 'B' || loc === 'C';
+    const bTrue = loc === 'D';
+    const cTrue = aTrue;
+    const dTrue = loc === 'A' || loc === 'B';
+    return [aTrue, bTrue, cTrue, dTrue].filter(Boolean).length === 2;
+  });
+  assert.deepEqual(r19Cases, [r19.solution]);
+
+  // Verify r20 Stage 1 truth table: A("behind me"), B("NOT behind A"), C("NOT behind me") -> exactly 1 true uniquely at C
+  const r20s1 = STORY_ROOMS.find((r) => r.id === 'r20')!.bossStages![0].subPuzzle;
+  const r20Cases = ['A', 'B', 'C'].filter((loc) => {
+    const trues = [loc === 'A', loc !== 'A', loc !== 'C'].filter(Boolean).length;
+    return trues === 1;
+  });
+  assert.deepEqual(r20Cases, [r20s1.solution]);
+});
+
